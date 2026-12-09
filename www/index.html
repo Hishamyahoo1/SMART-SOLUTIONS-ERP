@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0f766e">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script src="accounting-core.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#667085;--bd:#e3e6ea;--ac:#0f766e;--ac2:#fff;--bad:#b42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1d2125;--tx:#e8eaed;--mu:#9aa3ad;--bd:#2c3238;--ac:#2dd4bf;--ac2:#0b1514;--bad:#f97066}}
@@ -53,6 +54,7 @@ input.hasmic{padding-left:32px}
 <div style="padding:6px 16px 0"><button id="inst" class="btn" style="display:none" onclick="doInstall()">📲 تثبيت التطبيق</button></div>
 <div id="lic" class="mu" style="padding:2px 16px"></div><nav id="nav"></nav><main id="main"></main>
 <script>
+const AccountingCore=window.SmartSolutionsAccounting;
 const K='acc_v2';let D=null;
 function fac(it,u){return (it.units.find(x=>x.name==u)||{factor:1}).factor}
 try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
@@ -253,11 +255,11 @@ function finPrint(){const R=finData();showDoc(R.t,coHdr()+`<h1>${esc(R.t)}</h1><
 const SRCH=['items','buy','sell','stock','pay','rcv','parties','coa'];
 function addSearch(){if(!SRCH.includes(tab))return;$('#main').insertAdjacentHTML('afterbegin','<input id="qs" placeholder="🔍 بحث..." oninput="qsF()" style="margin-bottom:10px">')}
 function qsF(){const q=v('qs').trim().toLowerCase();document.querySelectorAll('#main table tr').forEach(r=>{if(r.querySelector('th'))return;r.style.display=!q||r.textContent.toLowerCase().includes(q)?'':'none'})}
-async function openStock(id){const it=item(id);if(!it)return;const r=await askForm('رصيد افتتاحي — '+it.name,[{k:'q',l:'الكمية الافتتاحية ('+it.units[0].name+')',t:'number',v:''},{k:'c',l:'تكلفة الوحدة الأساسية',t:'number',v:String(it.cost||0)}]);if(!r)return;const q=+r.q,c=+r.c;if(!(q>0))return alert('أدخل كمية صحيحة');if(!(c>=0))return alert('أدخل تكلفة صحيحة');const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+q*c)/(q0+q);it.qty+=q;save();go('stock')}
+async function openStock(id){const it=item(id);if(!it)return;const r=await askForm('رصيد افتتاحي — '+it.name,[{k:'q',l:'الكمية الافتتاحية ('+it.units[0].name+')',t:'number',v:''},{k:'c',l:'تكلفة الوحدة الأساسية',t:'number',v:String(it.cost||0)}]);if(!r)return;const q=+r.q,c=+r.c;if(!(q>0))return alert('أدخل كمية صحيحة');if(!(c>=0))return alert('أدخل تكلفة صحيحة');const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+q*c)/(q0+q);it.qty=AccountingCore.applyStockMovement(it.qty,q);save();go('stock')}
 const jvForm=()=>{const o=D.coa.filter(a=>!a.party).sort((a,b)=>a.code<b.code?-1:1).map(a=>`<option value="${a.code}">${a.code} — ${esc(a.name)}</option>`).join('');
  return `<div class="card"><h3>إضافة قيد يومية</h3><div class="g"><div><label>التاريخ</label><input id="jd" type="date" value="${today()}"></div><div><label>البيان</label><input id="jn"></div></div>${[0,1,2,3].map(i=>`<div class="g" style="margin-top:6px"><div><select id="ja${i}"><option value="">— الحساب —</option>${o}</select></div><div><input id="jm${i}" type="number" step="any" placeholder="مدين"></div><div><input id="jc${i}" type="number" step="any" placeholder="دائن"></div></div>`).join('')}<button class="btn" style="margin-top:8px" onclick="addJv()">حفظ القيد</button>${(D.jv||[]).length?'<div class="mu" style="margin-top:8px">قيود يدوية: '+D.jv.map(j=>`<span>${esc(j.date)} ${esc(j.desc)}${j.by?' ('+esc(j.by)+')':''} <a href="#" onclick="delJv(${j.id});return false">🗑</a></span>`).join(' · ')+'</div>':''}</div>`};
-function addJv(){const L=[0,1,2,3].map(i=>({acc:v('ja'+i),dr:+v('jm'+i)||0,cr:+v('jc'+i)||0})).filter(l=>l.acc&&(l.dr||l.cr)),d=L.reduce((a,l)=>a+l.dr,0),c=L.reduce((a,l)=>a+l.cr,0);
- if(L.length<2||!(d>0)||Math.abs(d-c)>0.005)return alert('القيد غير متوازن: يجب أن يتساوى المدين والدائن ويضم حسابين على الأقل');
+function addJv(){const L=[0,1,2,3].map(i=>({acc:v('ja'+i),dr:+v('jm'+i)||0,cr:+v('jc'+i)||0})).filter(l=>l.acc&&(l.dr||l.cr));
+ if(!AccountingCore.isBalancedJournal(L))return alert('القيد غير متوازن: يجب أن يتساوى المدين والدائن ويضم حسابين على الأقل');
  D.jv=D.jv||[];D.jv.push({id:D.seq++,date:v('jd')||today(),desc:v('jn').trim()||'قيد يومية',lines:L,by:curBy()});save();go('jr',1)}
 function delJv(id){if(confirm('حذف القيد؟')){D.jv=D.jv.filter(j=>j.id!=id);save();go('jr',1)}}
 const _vf=V.fin,_vc=V.cash;V.fin=()=>{if(FS=='jr')FS='tb';return _vf()};V.jr=()=>{FS='jr';return _vf()+jvForm()};
@@ -280,7 +282,7 @@ function impInv(k,txt){const b=k=='buy',G={},errs=[];let n=0;
   const total=g.lines.reduce((a,l)=>a+l.total,0),paid=g.paid===null?total:g.paid;
   if(paid<total&&!pid){errs.push('فاتورة '+key+': الآجل يتطلب اسم '+(b?'مورد':'عميل'));continue}
   let cost=0;const id=D.seq++;
-  g.lines.forEach(l=>{const it=item(l.itemId);if(b){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty+=l.base}else{l.cost=costM()=='avg'?l.base*it.cost:sellCost(it,l);cost+=l.cost;it.qty-=l.base}});
+  g.lines.forEach(l=>{const it=item(l.itemId);if(b){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty=AccountingCore.applyStockMovement(it.qty,l.base)}else{l.cost=costM()=='avg'?l.base*it.cost:sellCost(it,l);cost+=l.cost;it.qty=AccountingCore.applyStockMovement(it.qty,-l.base)}});
   D[k].push({id,date:g.date,pid,lines:g.lines,total,paid,cost,by:curBy(),no:nextNo(k)});PEND={};
   if(paid>0)addCash(b?'out':'in',paid,(b?'شراء فاتورة ':'بيع فاتورة ')+id,g.date,pid,'inv:'+k+id);
   bumpOp();n++}
@@ -291,7 +293,7 @@ function attAdd(el){C.att=C.att||[];[...el.files].forEach(fl=>{if(fl.size>1.5e6)
 function attOpen(k,id,i){const a=D[k].find(x=>x.id==id).att[i],l=document.createElement('a');l.href=a.d;l.download=a.n;document.body.appendChild(l);l.click();l.remove()}
 let BM='buy';
 function savePret(){if(!C.edit&&!gate())return;hdr();const L=C.lines;if(!L.length)return alert('أضف أصنافاً للمردود');
- const sub=L.reduce((a,l)=>a+l.total,0),ds=Math.min((+C.ds||0)*(C.cc?C.rt||1:1),sub),tp=+C.tp||0,tx=(sub-ds)*tp/100,total=sub-ds+tx,pid=+C.pt,pm=C.pm||(pid?'credit':'cash'),paid=C.pa===''?(pm=='credit'?0:total):+C.pa*(C.cc?C.rt||1:1);
+ const totals=AccountingCore.invoiceTotals(L.map(l=>l.total),(+C.ds||0)*(C.cc?C.rt||1:1),+C.tp||0),sub=totals.subtotal,ds=totals.discount,tp=+C.tp||0,tx=totals.tax,total=totals.total,pid=+C.pt,pm=C.pm||(pid?'credit':'cash'),paid=C.pa===''?(pm=='credit'?0:total):+C.pa*(C.cc?C.rt||1:1);
  if(paid>total)return alert('المبلغ المستلم نقداً أكبر من إجمالي المردود');
  const old=C.edit?D.pret.find(y=>y.id==C.edit):null,need={};L.forEach(l=>need[l.itemId]=(need[l.itemId]||0)+l.base);
  for(const id in need){const it=item(id),ob=old?old.lines.filter(l=>l.itemId==id).reduce((a,l)=>a+l.base,0):0;if(need[id]>it.qty+ob&&!confirm('الكمية المردودة من "'+it.name+'" أكبر من المتاح. متابعة؟'))return}
@@ -303,8 +305,8 @@ function savePret(){if(!C.edit&&!gate())return;hdr();const L=C.lines;if(!L.lengt
  if(!old)bumpOp();save();go('buy');licTick()}
 const _sv0=saveInv;saveInv=function(k){return k=='pret'?savePret():_sv0(k)};
 
-function pretApply(l){const it=item(l.itemId);if(!it||l.sv)return;const q0=Math.max(it.qty,0),nq=q0-l.base;if(nq>1e-9)it.cost=Math.max(0,(q0*it.cost-l.total)/nq);it.qty-=l.base}
-function pretRevert(l){const it=item(l.itemId);if(!it||l.sv)return;const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty+=l.base}
+function pretApply(l){const it=item(l.itemId);if(!it||l.sv)return;const q0=Math.max(it.qty,0),nq=q0-l.base;if(nq>1e-9)it.cost=Math.max(0,(q0*it.cost-l.total)/nq);it.qty=AccountingCore.applyStockMovement(it.qty,-l.base)}
+function pretRevert(l){const it=item(l.itemId);if(!it||l.sv)return;const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty=AccountingCore.applyStockMovement(it.qty,l.base)}
 const accRoll=(J,c)=>J.filter(l=>l.acc==c||(AC(l.acc)||{}).parent==c).reduce((a,l)=>a+l.s,0);
 function nextSub(par){const w=Math.min(4,8-par.length);let mx=0,k;D.coa.forEach(x=>{if(x.parent==par){const n=+x.code.slice(par.length)||0;if(n>mx)mx=n}});do{mx++;k=par+String(mx).padStart(w,'0')}while(AC(k));return k}
 function ensureAccs(){const P={c:'1030',s:'2010'};
@@ -560,7 +562,7 @@ ${L.map((l,i)=>`<div class="g" style="margin-top:6px"><div><select id="ja${i}"><
 <div class="mu" style="margin-top:6px">للأرصدة الافتتاحية: استخدم قيداً مركباً؛ اجعل الأصول (الصناديق، حسابات العملاء، المخزون) مدينة والالتزامات (حسابات الموردين) دائنة، والفرق في «رأس المال والأرصدة الافتتاحية».</div>
 <div class="row"><button class="btn" onclick="addJv()">حفظ القيد</button></div></div>`}
 addJv=function(){jvSync();const rt=C.jcc?(C.jrt||1):1,L=(C.jl||[]).map(l=>({acc:l.acc,dr:(+l.dr||0)*rt,cr:(+l.cr||0)*rt})).filter(l=>l.acc&&(l.dr||l.cr)),d=L.reduce((a,l)=>a+l.dr,0),c=L.reduce((a,l)=>a+l.cr,0);
- if(L.length<2||!(d>0)||Math.abs(d-c)>0.005)return alert('القيد غير متوازن: يجب أن يتساوى المدين والدائن ويضم حسابين على الأقل');
+ if(!AccountingCore.isBalancedJournal(L))return alert('القيد غير متوازن: يجب أن يتساوى المدين والدائن ويضم حسابين على الأقل');
  D.jv=D.jv||[];const o=C.jid?D.jv.find(x=>x.id==C.jid):null,rec={date:C.jd||today(),desc:(C.jn||'').trim()||'قيد يومية',lines:L,cc:C.jcc||'',rt:rt};
  if(o){Object.assign(o,rec);if(C.att&&C.att.length)o.att=(o.att||[]).concat(C.att)}else{rec.id=D.seq++;rec.by=curBy();if(C.att&&C.att.length)rec.att=C.att.slice();D.jv.push(rec)}
  LS.jr.form=false;save();go('jr')};
@@ -655,8 +657,8 @@ ${L.map((l,i)=>`<div style="display:grid;grid-template-columns:${hasFx?'minmax(1
 <div class="row" style="margin-top:8px"><button class="btn s" onclick="jvAddRow()">＋ سطر جديد</button><span class="mu">مدين: <b>${f(dr)}</b> | دائن: <b>${f(cr)}</b> | الفرق: <b class="${Math.abs(dr-cr)>0.005?'n':''}">${f(dr-cr)}</b> (بعملة النظام)</span></div>
 <div class="mu" style="margin-top:6px">للأرصدة الافتتاحية: استخدم قيداً مركباً؛ اجعل الأصول (الصناديق، حسابات العملاء، المخزون) مدينة والالتزامات (حسابات الموردين) دائنة، والفرق في «رأس المال والأرصدة الافتتاحية».</div>
 <div class="row"><button class="btn" onclick="addJv()">حفظ القيد</button></div></div>`}
-addJv=function(){jvSync();const L=(C.jl||[]).map(l=>{const rt=l.cc?(+l.rt||fxRate(l.cc)):1,di=+l.dr||0,ci=+l.cr||0,o={acc:l.acc,dr:di*rt,cr:ci*rt,nt:(l.nt||'').trim()||undefined};if(l.cc){o.cc=l.cc;o.rt=rt;o.e=[di,ci]}return o}).filter(l=>l.acc&&(l.dr||l.cr)),d=L.reduce((a,l)=>a+l.dr,0),c=L.reduce((a,l)=>a+l.cr,0);
- if(L.length<2||!(d>0)||Math.abs(d-c)>0.005)return alert('القيد غير متوازن: يجب أن يتساوى المدين والدائن (بعملة النظام) ويضم حسابين على الأقل');
+addJv=function(){jvSync();const L=(C.jl||[]).map(l=>{const rt=l.cc?(+l.rt||fxRate(l.cc)):1,di=+l.dr||0,ci=+l.cr||0,o={acc:l.acc,dr:di*rt,cr:ci*rt,nt:(l.nt||'').trim()||undefined};if(l.cc){o.cc=l.cc;o.rt=rt;o.e=[di,ci]}return o}).filter(l=>l.acc&&(l.dr||l.cr));
+ if(!AccountingCore.isBalancedJournal(L))return alert('القيد غير متوازن: يجب أن يتساوى المدين والدائن (بعملة النظام) ويضم حسابين على الأقل');
  D.jv=D.jv||[];const o=C.jid?D.jv.find(x=>x.id==C.jid):null,rec={date:C.jd||today(),desc:(C.jn||'').trim()||'قيد يومية',lines:L,cc:'',rt:1};
  if(o){Object.assign(o,rec);if(C.att&&C.att.length)o.att=(o.att||[]).concat(C.att)}else{rec.id=D.seq++;rec.by=curBy();rec.no=nextNo('jv');if(C.att&&C.att.length)rec.att=C.att.slice();D.jv.push(rec)}
  LS.jr.form=false;save();go('jr')};
@@ -1168,7 +1170,7 @@ function cntForm(){ensureWhs();const goods=D.items.filter(i=>i.ty!='s'),wid=CW||
 function cntFill(){document.querySelectorAll('[id^=cq_]').forEach(e=>{e.value=(+e.dataset.sys).toFixed(3).replace(/\.?0+$/,'')})}
 function cntSave(){const wid=CW||MW,L=[];D.items.filter(i=>i.ty!='s').forEach(i=>{const e=$('#cq_'+i.id);if(!e||e.value===''||isNaN(+e.value))return;const fc=CU=='l'?maxU(i).factor:1,cnt=+e.value*fc,sys=whStock(i)[wid]||0;L.push({itemId:i.id,iu:i.uid,name:i.name,sys,cnt,diff:+(cnt-sys).toFixed(6),cost:i.cost||0})});
  if(!L.length)return alert('لم تُدخل أي كمية فعلية');if(!confirm('اعتماد الجرد لـ '+L.length+' صنف؟ سيتم تسوية الكميات وترحيل فروق القيمة محاسبياً.'))return;
- L.forEach(l=>{const it=item(l.itemId);if(it&&l.diff)it.qty+=l.diff});D.cnts=D.cnts||[];D.cnts.push({id:D.seq++,date:v('cd')||today(),no:nextNo('cnt'),wh:CW==MW?'':CW,note:(v('cn')||'').trim(),by:curBy(),lines:L});fifoSyncAll();LS.cnt.form=false;save();go('cnt')}
+ L.forEach(l=>{const it=item(l.itemId);if(it&&l.diff)it.qty=AccountingCore.applyStockMovement(it.qty,l.diff)});D.cnts=D.cnts||[];D.cnts.push({id:D.seq++,date:v('cd')||today(),no:nextNo('cnt'),wh:CW==MW?'':CW,note:(v('cn')||'').trim(),by:curBy(),lines:L});fifoSyncAll();LS.cnt.form=false;save();go('cnt')}
 V.cnt=()=>LS.cnt.form?cntForm():glist('cnt');
 [['whAdd','stock','a'],['whEdit','stock','e'],['whDel','stock','d'],['cntSave','stock','a'],['prcSave','stock','e']].forEach(([n,m,x])=>{const o=window[n];window[n]=function(){if(!can(m,x)){alert('لا تملك صلاحية '+MSG[x]+' في هذا القسم.');return}return o.apply(this,arguments)}});
 /* ===== v42: مصاريف الفاتورة وعروض الأسعار ===== */
@@ -1189,7 +1191,7 @@ glReg('quo',{title:'عروض الأسعار',rows:()=>D.quo||[],sc:'id',sd:-1,h0
  val:(x,c)=>c=='id'?(x.no||x.id):c=='vu'?(x.vu||''):c=='st'?(x.st=='c'?'تم التحويل إلى فاتورة':'مفتوح'):lsVal(x,c),count:'عدد العروض',sums:[['total','الإجمالي']],add:'＋ عرض سعر جديد',onAdd:()=>lsNew('quo'),open:id=>printInv('quo',id),
  acts:x=>[['v','استعراض'],['e','تعديل'],...(x.st=='c'?[]:[['c','تحويل إلى فاتورة']]),['d','حذف']],do:(a,id)=>({v:()=>printInv('quo',id),e:()=>editInv('quo',id),c:()=>quoConvert(id),d:()=>quoDel(id)})[a]()});
 function saveQuo(){hdr();const L=C.lines;if(!L.length)return alert('أضف أصنافاً للعرض');const old=C.edit?D.quo.find(x=>x.id==C.edit):null;if(!can('sell',old?'e':'a'))return alert('لا تملك صلاحية '+(old?'التعديل':'الإضافة')+' في هذا القسم.');
- const sub=L.reduce((a,l)=>a+l.total,0),ds=Math.min((+C.ds||0)*(C.cc?C.rt||1:1),sub),tp=+C.tp||0,tx=(sub-ds)*tp/100,total=sub-ds+tx,
+ const totals=AccountingCore.invoiceTotals(L.map(l=>l.total),(+C.ds||0)*(C.cc?C.rt||1:1),+C.tp||0),sub=totals.subtotal,ds=totals.discount,tp=+C.tp||0,tx=totals.tax,total=totals.total,
  rec={date:C.dt||today(),pid:+C.pt||0,lines:L.map(l=>Object.assign({},l,{iu:(item(l.itemId)||{}).uid})),sub,ds,tp,tx,total,rn:C.rn||'',nt:C.nt||'',vu:C.vu||'',st:old?old.st:'o',by:(old&&old.by)||curBy()};
  if(old)Object.assign(old,rec);else{rec.id=D.seq++;rec.no=nextNo('quo');D.quo.push(rec)}LS.quo.form=false;save();go('sell')}
 function quoDel(id){const q=D.quo.find(x=>x.id==id);if(!q||!can('sell','d'))return;if(!confirm('حذف عرض السعر؟'))return;D.quo=D.quo.filter(x=>x!==q);save();go('sell')}
@@ -1252,10 +1254,10 @@ function addLine(){const it=item(v('it')),q=+v('q'),p=+v('pr');if(!it||!(q>0)||!
  const un=v('un');hdr();const rt=C.cc?C.rt||1:1;C.lines.push({itemId:it.id,name:it.name,unit:un,qty:q,price:p*rt,total:q*p*rt,fp:C.cc?p:undefined,base:it.ty=='s'?0:q*fac(it,un),sv:it.ty=='s'?1:undefined,ex:(tab=='buy'&&BM=='buy'&&v('lex'))||undefined,nt:(v('ln')||'').trim()||undefined});go(tab,1)}
 function rmLine(i){hdr();C.lines.splice(i,1);go(tab,1)}
 function rev(k,id){const x=D[k].find(y=>y.id==id);if(!x)return;
- x.lines.forEach(l=>{if(k=='pret')return pretRevert(l);const it=item(l.itemId);if(it)it.qty+=(k=='buy'||k=='ret')?-l.base:l.base});
+ x.lines.forEach(l=>{if(k=='pret')return pretRevert(l);const it=item(l.itemId);if(it)it.qty=AccountingCore.applyStockMovement(it.qty,(k=='buy'||k=='ret')?-l.base:l.base)});
  D[k]=D[k].filter(y=>y.id!=id);D.cash=D.cash.filter(c=>c.ref!='inv:'+k+id)}
 function saveInv(k){if(!C.edit&&!gate())return;hdr();const b=k=='buy',r=k=='ret',L=C.lines;if(!L.length)return alert('أضف أصنافاً للفاتورة');
- const sub=L.reduce((a,l)=>a+l.total,0),ds=Math.min((+C.ds||0)*(C.cc?C.rt||1:1),sub),tp=+C.tp||0,tx=(sub-ds)*tp/100,total=sub-ds+tx,pid=+C.pt,pm=C.pm||((r&&pid)?'credit':'cash'),paid=C.pa===''?(pm=='credit'?0:total):+C.pa*(C.cc?C.rt||1:1);
+ const totals=AccountingCore.invoiceTotals(L.map(l=>l.total),(+C.ds||0)*(C.cc?C.rt||1:1),+C.tp||0),sub=totals.subtotal,ds=totals.discount,tp=+C.tp||0,tx=totals.tax,total=totals.total,pid=+C.pt,pm=C.pm||((r&&pid)?'credit':'cash'),paid=C.pa===''?(pm=='credit'?0:total):+C.pa*(C.cc?C.rt||1:1);
  if(r&&paid>total)return alert('المبلغ المردود نقداً أكبر من إجمالي المردود');
  if(!r&&paid<total&&!pid)return alert('الدفع الجزئي أو الآجل يتطلب اختيار '+(b?'مورد':'عميل'));
  const old=C.edit?D[k].find(y=>y.id==C.edit):null;
@@ -1265,9 +1267,9 @@ function saveInv(k){if(!C.edit&&!gate())return;hdr();const b=k=='buy',r=k=='ret'
  if(C.edit)rev(k,C.edit);
  const id=C.edit||D.seq++;let cost=0;
  L.forEach(l=>{const it=item(l.itemId);if(!it||l.sv)return;
-  if(b){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total*(sub>0?(sub-ds)/sub:1)+(()=>{const g=L.reduce((a,x)=>a+(x.sv?0:x.total),0);return g>0?expCapTotal()*l.total/g:0})())/(q0+l.base);it.qty+=l.base}
-  else if(r){l.cost=l.base*it.cost;cost+=l.cost;it.qty+=l.base}
-  else{l.cost=costM()=='avg'?l.base*it.cost:sellCost(it,l);cost+=l.cost;it.qty-=l.base}});
+  if(b){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total*(sub>0?(sub-ds)/sub:1)+(()=>{const g=L.reduce((a,x)=>a+(x.sv?0:x.total),0);return g>0?expCapTotal()*l.total/g:0})())/(q0+l.base);it.qty=AccountingCore.applyStockMovement(it.qty,l.base)}
+  else if(r){l.cost=l.base*it.cost;cost+=l.cost;it.qty=AccountingCore.applyStockMovement(it.qty,l.base)}
+  else{l.cost=costM()=='avg'?l.base*it.cost:sellCost(it,l);cost+=l.cost;it.qty=AccountingCore.applyStockMovement(it.qty,-l.base)}});
  D[k].push({id,uid:old&&old.uid||undefined,date:C.dt||today(),pid,lines:L,total,paid,cost,fd:(pm=='credit'?'':C.fd||''),cc:C.cc||'',rt:C.rt||1,by:old&&old.by||curBy(),sub,ds,tp,tx,rn:C.rn||'',nt:C.nt||'',pm,wh:C.wh||'',exps:expClean(),no:old?old.no:nextNo(k)});
  if(paid>0)addCash(b||r?'out':'in',paid,(b?'شراء فاتورة ':r?'مردود مبيعات ':'بيع فاتورة ')+id,C.dt||today(),pid,'inv:'+k+id);
  if(!old)bumpOp();save();go(tabOf(k));licTick()}
@@ -1432,7 +1434,7 @@ function trashRestore(i){const t=(D.trash||[])[i];if(!t)return;const k=t.k,x=t.r
  if(x.pid&&!party(x.pid))return alert('الحساب (عميل/مورد) المرتبط بهذا المستند محذوف، لا يمكن الاسترجاع.');
  if(k=='cash'){D.cash.push({...x,mt:nmt})}
  else{if(x.lines.some(l=>!item(l.itemId)))return alert('أحد أصناف المستند محذوف، لا يمكن الاسترجاع.');
-  x.lines.forEach(l=>{const it=item(l.itemId);if(k=='buy'){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty+=l.base}else if(k=='ret')it.qty+=l.base;else if(k=='pret')pretApply(l);else it.qty-=l.base});
+  x.lines.forEach(l=>{const it=item(l.itemId);if(k=='buy'){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty=AccountingCore.applyStockMovement(it.qty,l.base)}else if(k=='ret')it.qty=AccountingCore.applyStockMovement(it.qty,l.base);else if(k=='pret')pretApply(l);else it.qty=AccountingCore.applyStockMovement(it.qty,-l.base)});
   D[k].push({...x,mt:nmt});
   if(x.paid>0)addCash((k=='sell'||k=='pret')?'in':'out',x.paid,(k=='buy'?'شراء فاتورة ':k=='pret'?'مردود مشتريات ':k=='ret'?'مردود مبيعات ':'بيع فاتورة ')+x.id,x.date,x.pid,'inv:'+k+x.id)}
  D.del=(D.del||[]).filter(d=>d.uid!=x.uid);D.trash.splice(i,1);save();go('trash')}
@@ -1474,7 +1476,7 @@ function bkMerge(B,opt){const map={},pmap={},fresh=new Set(),n={i:0,s:0,p:0,v:0,
    if(e)rev(k,e.id);
    const L=x.lines.map(l=>({...l,itemId:map[l.itemId]?map[l.itemId].id:l.itemId}));
    L.forEach(l=>{const it=item(l.itemId);if(!it||fresh.has(it.id))return;
-    if(k=='buy'){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty+=l.base}else if(k=='ret')it.qty+=l.base;else if(k=='pret')pretApply(l);else it.qty-=l.base});
+    if(k=='buy'){const q0=Math.max(it.qty,0);it.cost=(q0*it.cost+l.total)/(q0+l.base);it.qty=AccountingCore.applyStockMovement(it.qty,l.base)}else if(k=='ret')it.qty=AccountingCore.applyStockMovement(it.qty,l.base);else if(k=='pret')pretApply(l);else it.qty=AccountingCore.applyStockMovement(it.qty,-l.base)});
    const r={...x,id,pid,lines:L,fd:amap[x.fd]||x.fd,exps:(x.exps||[]).map(e=>({...e,acc:amap[e.acc]||e.acc,fd:amap[e.fd]||e.fd}))};D[k].push(r);reg(k,r);live(x.uid);have.set(f1,r);
    if(x.paid>0)addCash((k=='sell'||k=='pret')?'in':'out',x.paid,(k=='buy'?'شراء فاتورة ':k=='pret'?'مردود مشتريات ':k=='ret'?'مردود مبيعات ':'بيع فاتورة ')+id,x.date,pid,'inv:'+k+id);
    e?n.u++:n.v++})});
@@ -1491,7 +1493,7 @@ function bkMerge(B,opt){const map={},pmap={},fresh=new Set(),n={i:0,s:0,p:0,v:0,
   if((j.mt||0)>(e.mt||0)){Object.assign(e,{...j,id:e.id,lines:L});reg('jv',e);n.u++}});
  D.whs=D.whs||[];D.cnts=D.cnts||[];
  (B.whs||[]).forEach(w=>{if(!w||!w.uid)return;const e=D.whs.find(x=>x.uid==w.uid);if(!e){if(tomb[w.uid]!=null&&tomb[w.uid]>=(w.mt||0))return;const r={...w,id:D.seq++};D.whs.push(r);reg('whs',r);live(w.uid);n.v++;return}if((w.mt||0)>(e.mt||0)){e.name=w.name;e.note=w.note;e.mt=w.mt;reg('whs',e)}});
- (B.cnts||[]).forEach(c=>{if(!c||!c.uid||D.cnts.some(x=>x.uid==c.uid)||tomb[c.uid]!=null)return;const L=(c.lines||[]).map(l=>{const it=D.items.find(i=>i.uid==l.iu)||map[l.itemId];return it?{...l,itemId:it.id}:null}).filter(Boolean);L.forEach(l=>{const it=item(l.itemId);if(it&&!fresh.has(it.id)&&it.ty!='s')it.qty+=l.diff});const r={...c,id:D.seq++,lines:L};D.cnts.push(r);reg('cnt',r);n.v++});
+ (B.cnts||[]).forEach(c=>{if(!c||!c.uid||D.cnts.some(x=>x.uid==c.uid)||tomb[c.uid]!=null)return;const L=(c.lines||[]).map(l=>{const it=D.items.find(i=>i.uid==l.iu)||map[l.itemId];return it?{...l,itemId:it.id}:null}).filter(Boolean);L.forEach(l=>{const it=item(l.itemId);if(it&&!fresh.has(it.id)&&it.ty!='s')it.qty=AccountingCore.applyStockMovement(it.qty,l.diff)});const r={...c,id:D.seq++,lines:L};D.cnts.push(r);reg('cnt',r);n.v++});
  (B.quo||[]).forEach(q=>{if(!q||!q.uid)return;const L=(q.lines||[]).map(l=>{const it=D.items.find(i=>i.uid==l.iu)||map[l.itemId];return {...l,itemId:it?it.id:l.itemId}}),pid=(q.pid&&pmap[q.pid]!==undefined)?pmap[q.pid]:0,e=D.quo.find(x=>x.uid==q.uid);if(!e){if(tomb[q.uid]!=null&&tomb[q.uid]>=(q.mt||0))return;const r={...q,id:D.seq++,pid,lines:L};D.quo.push(r);reg('quo',r);live(q.uid);n.v++;return}if((q.mt||0)>(e.mt||0)){Object.assign(e,{...q,id:e.id,pid,lines:L});reg('quo',e)}});
  (B.del||[]).forEach(d=>{if(d&&d.uid&&d.t=='quo'){D.quo=D.quo.filter(x=>x.uid!=d.uid);delete SIG[d.uid];return}
  if(d&&d.uid&&d.t=='whs'){const w=D.whs.find(x=>x.uid==d.uid);if(w&&!w.main&&(w.mt||0)<=(d.mt||0)&&!D.items.some(i=>i.wh==w.uid)&&!['buy','sell','ret','pret'].some(k=>D[k].some(x=>x.wh==w.uid)))D.whs=D.whs.filter(x=>x!==w);delete SIG[d.uid];return}
