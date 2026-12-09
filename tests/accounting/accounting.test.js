@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const accounting = require('../www/accounting-core.js');
+const accounting = require('../../www/js/core/accounting.js');
 
 test('accepts balanced journal entries and rejects invalid or unbalanced entries', () => {
   assert.equal(accounting.isBalancedJournal([
