@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#0f766e">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="accounting-core.js"></script>
+<link rel="stylesheet" href="css/dashboard.css">
+<script src="js/core/accounting.js"></script>
+<script src="js/features/dashboard.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#667085;--bd:#e3e6ea;--ac:#0f766e;--ac2:#fff;--bad:#b42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1d2125;--tx:#e8eaed;--mu:#9aa3ad;--bd:#2c3238;--ac:#2dd4bf;--ac2:#0b1514;--bad:#f97066}}
@@ -95,7 +97,7 @@ const cls=n=>n<0?'n':'p';
 const tabOf=k=>(k=='ret'||k=='quo')?'sell':k=='pret'?'buy':k;
 const tabs={items:'الأصناف',buy:'المشتريات',sell:'المبيعات',stock:'المخزون',cash:'الصندوق',parties:'العملاء والموردون',rep:'تقرير الأرباح',fin:'القوائم المالية',coa:'دليل الحسابات',trash:'المحذوفات',backup:'النسخ الاحتياطي',settings:'الإعدادات'};
 let tab='items',C={},S=null,RR=null,E=null,CE=null,SF='',ST='',SM='sell',VR=null;const VIEW=location.hash.startsWith('#d=');
-const MODS=[['stock','المخزون',['stock','items']],['buy','المشتريات',['buy']],['sell','المبيعات',['sell']],['acct','الحسابات',['coa','pay','rcv','jr','fin']],['parties','العملاء والموردون',['parties']],['rep','تقرير الأرباح',['rep']],['trash','المحذوفات',['trash']],['backup','النسخ الاحتياطي',['backup']],['settings','الإعدادات',['settings']]];
+const MODS=[['dashboard','لوحة التحكم',['dashboard']],['stock','المخزون',['stock','items']],['buy','المشتريات',['buy']],['sell','المبيعات',['sell']],['acct','الحسابات',['coa','pay','rcv','jr','fin']],['parties','العملاء والموردون',['parties']],['rep','تقرير الأرباح',['rep']],['trash','المحذوفات',['trash']],['backup','النسخ الاحتياطي',['backup']],['settings','الإعدادات',['settings']]];
 const SUBN={stock:'المخزون',items:'الأصناف',coa:'دليل الحسابات',pay:'سندات الصرف',rcv:'سندات القبض',jr:'قيود اليومية',fin:'القوائم المالية'};let CT='in';
 const nav=()=>{$('#nav').innerHTML=MODS.filter(m=>can(m[0],1)&&modShown(m)).map(([k,t,sb])=>`<button class="${sb.includes(tab)?'on':''}" onclick="navTo('${(sb.find(x=>!hid(x))||sb[0])}')">${t}${k=='trash'&&(D.trash||[]).length?' ('+D.trash.length+')':''}</button>`).join('')};
 const subNav=()=>{const m=MODS.find(x=>x[2].includes(tab)),sv=m?m[2].filter(k=>!hid(k)||k==tab):[];return m&&sv.length>1?`<div class="row" style="margin:0 0 10px">${sv.map(k=>`<button class="btn${k==tab?'':' s'}" onclick="navTo('${k}')">${SUBN[k]}</button>`).join('')}</div>`:''};
@@ -330,18 +332,18 @@ const _aj=addJv;addJv=function(){const a=C.att,n=(D.jv||[]).length;_aj();if((D.j
 D.users=D.users||[];let CUID=null,UE=null;
 MODS.push(['usr','المستخدمون',['usr']]);
 const hp=t=>{let h=5381;for(const c of String(t))h=((h<<5)+h+c.charCodeAt(0))|0;return 'h'+h},cu=()=>D.users.find(u=>u.id==CUID);
-function can(m,l){if(!D.users.length||VIEW)return true;const u=cu();if(!u)return false;if(u.admin)return true;if(m=='usr')return false;const p=(u.perms||{})[m],q=typeof p=='number'?{v:p>=1,a:p>=2,e:p>=2,d:p>=2}:(p||{}),k=(l===1||l==='v')?'v':(l===2?'e':l);return !!q[k]}
+function can(m,l){if(!D.users.length||VIEW)return true;const u=cu();if(!u)return false;if(u.admin)return true;if(m=='usr')return false;const perms=u.perms||{};if(m=='dashboard'&&!Object.prototype.hasOwnProperty.call(perms,m))return true;const p=perms[m],q=typeof p=='number'?{v:p>=1,a:p>=2,e:p>=2,d:p>=2}:(p||{}),k=(l===1||l==='v')?'v':(l===2?'e':l);return !!q[k]}
 function modOf(t){if(t=='cash')return 'acct';const m=MODS.find(x=>x[2].includes(t));return m?m[0]:null}
 function allowTab(t){if(t=='items'&&hid('items')){const o=MODS.find(x=>can(x[0],1)&&modShown(x));if(o)t=o[2].find(k=>!hid(k))||o[2][0]}const m=modOf(t);if(!m||can(m,1))return t;const o=MODS.find(x=>can(x[0],1));return o?o[2][0]:t}
 function uchip(){let e=$('#ubar');if(!e){$('#nav').insertAdjacentHTML('beforebegin','<div id="ubar" class="mu" style="padding:2px 16px"></div>');e=$('#ubar')}
  const u=cu();e.innerHTML=D.users.length&&u?'👤 '+esc(u.name)+(u.admin?' (مدير)':'')+' <button class="btn s" onclick="uswitch()">تبديل المستخدم</button>':''}
 function ulogShow(){if(!D.users.length||VIEW)return;let e=$('#ulog');if(e)e.remove();document.body.insertAdjacentHTML('beforeend',`<div id="ulog" style="position:fixed;top:0;right:0;bottom:0;left:0;background:var(--bg);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:380px"><h3>تسجيل الدخول</h3><label>المستخدم</label><select id="ulu">${D.users.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select><label style="margin-top:8px">الرمز السري</label><input id="ulp" type="password" onkeydown="if(event.key=='Enter')ulogin()"><div class="row"><button class="btn" onclick="ulogin()">دخول</button></div></div></div>`)}
-function ulogin(){const u=D.users.find(x=>x.id==v('ulu'));if(!u||u.pin!=hp(v('ulp')))return alert('الرمز السري غير صحيح');CUID=u.id;$('#ulog').remove();uchip();nav();go(allowTab('items'))}
+function ulogin(){const u=D.users.find(x=>x.id==v('ulu'));if(!u||u.pin!=hp(v('ulp')))return alert('الرمز السري غير صحيح');CUID=u.id;$('#ulog').remove();uchip();nav();go(allowTab('dashboard'))}
 function uswitch(){CUID=null;uchip();ulogShow()}
 const UM=()=>MODS.filter(m=>m[0]!='usr');
 V.usr=()=>{const e=UE?D.users.find(u=>u.id==UE):null,pm=e?e.perms||{}:{};
  return `<div class="card"><h3>${e?'تعديل المستخدم: '+esc(e.name):'إضافة مستخدم'}</h3><div class="g"><div><label>الاسم</label><input id="un" value="${e?esc(e.name):''}"></div><div><label>الرمز السري ${e?'(اتركه فارغاً لعدم التغيير)':'(4 خانات على الأقل)'}</label><input id="up" type="password" autocomplete="new-password"></div><div><label><input type="checkbox" id="ua" style="width:auto" ${(e&&e.admin)||!D.users.length?'checked':''}> مدير (كل الصلاحيات + إدارة المستخدمين)</label></div></div>
-<div class="w" style="margin-top:8px"><table><tr><th>القسم</th><th>الصلاحية</th></tr>${UM().map(m=>`<tr><td>${m[1]}</td><td><select id="pm_${m[0]}">${[[2,'كامل'],[1,'عرض فقط'],[0,'لا وصول']].map(([x,t])=>`<option value="${x}" ${(e?(pm[m[0]]||0):2)==x?'selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
+<div class="w" style="margin-top:8px"><table><tr><th>القسم</th><th>الصلاحية</th></tr>${UM().map(m=>`<tr><td>${m[1]}</td><td><select id="pm_${m[0]}">${[[2,'كامل'],[1,'عرض فقط'],[0,'لا وصول']].map(([x,t])=>`<option value="${x}" ${(e?(pm[m[0]]==null&&m[0]=='dashboard'?1:(pm[m[0]]||0)):2)==x?'selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
 <div class="mu" style="margin-top:6px">الصلاحيات لا تُطبَّق على المدير. الرمز السري يحمي من الاستخدام العرضي فقط، فالبيانات نفسها مخزنة على الجهاز.${D.users.length?'':' أول مستخدم يُنشأ كمدير تلقائياً وسيُطلب تسجيل الدخول بعد ذلك.'}</div>
 <div class="row"><button class="btn" onclick="usrSave()">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn s" onclick="UE=null;go(\'usr\')">إلغاء</button>':''}</div></div>
 <div class="card w"><h3>المستخدمون</h3><table><tr><th>الاسم</th><th>الدور</th><th></th></tr>${D.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${u.admin?'مدير':UM().filter(m=>(u.perms||{})[m[0]]).map(m=>m[1]+((u.perms[m[0]]==1)?' (عرض)':'')).join('، ')||'—'}</td><td><button class="btn s" onclick="UE=${u.id};go('usr')">تعديل</button> <button class="btn s d" onclick="usrDel(${u.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="3" class="mu">لا مستخدمين — التطبيق مفتوح للجميع حتى إضافة أول مستخدم</td></tr>'}</table></div>`};
@@ -1597,7 +1599,11 @@ function startVoice(inp,btn){const SR=window.SpeechRecognition||window.webkitSpe
  r.onend=()=>{btn.classList.remove('rec');VR=null};
  try{r.start()}catch(e){VR=null;btn.classList.remove('rec')}}
 {const o=V.act;V.act=function(){return rqBox()+'<div class="rptb">'+o.apply(this,arguments)+'</div>'}}
-if(VIEW){viewDoc()}else{licTick().then(ok=>{if(ok)go('items')});setInterval(licTick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)licTick()})}
+V.dashboard=()=>{const allowed={sales:can('sell',1),purchases:can('buy',1),stock:can('stock',1),accounts:can('acct',1),parties:can('parties',1),reports:can('rep',1)},js=allowed.accounts?journal():[],balances=allowed.parties?D.parties.map(p=>({kind:p.kind,balance:pbal(p)})):[],goods=allowed.stock?D.items.filter(i=>i.ty!='s').map(i=>({qty:i.qty,cost:i.cost,reorderLevel:i.ro||0,expiryDate:itemEx(i)})):[],cashBalance=allowed.accounts?fundList().reduce((sum,a)=>sum+accBal(js,a.code),0):null;
+ const stats=SmartSolutionsDashboard.getMetrics({today:today(),items:goods,sales:allowed.sales?D.sell:[],returns:allowed.sales?D.ret:[],partyBalances:balances,cashBalance});
+ const recentSales=allowed.sales?D.sell.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id).slice(0,5).map(x=>({id:x.id,number:x.no||x.id,date:x.date,total:x.total,customer:x.pid&&party(x.pid)?party(x.pid).name:'نقدي'})):[];
+ return SmartSolutionsDashboard.render({userName:(cu()||{}).name||'',dateLabel:new Date().toLocaleDateString('ar'),currency:baseName(),stats,permissions:allowed,recentSales});};
+if(VIEW){viewDoc()}else{licTick().then(ok=>{if(ok)go('dashboard')});setInterval(licTick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)licTick()})}
 
 /* جسر الملفات للتطبيق الأصلي (أندرويد): حفظ ومشاركة الملفات بدل التنزيل المباشر */
 (function(){const _dl=dl;dl=function(name,data,type){const Cp=window.Capacitor,P=Cp&&Cp.Plugins;
