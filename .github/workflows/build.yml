@@ -2,62 +2,62 @@ name: Build ERP Application
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '18'
-          
-      - name: Install Dependencies
-        run: npm install
-        
-      - name: Build Web Assets
-        run: npm run build --if-present
-        
-      - name: Set up JDK for Android
-        uses: actions/setup-java@v3
+      - name: Install dependencies
+        run: npm ci
+      - name: Run accounting tests
+        run: npm test
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-          
-      - name: Build Android APK and Desktop Artifacts
+      - name: Accept Android SDK licenses
+        env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          echo "Building Capacitor Android APK..."
-          npx cap init --force || true
-          npx cap add android || true
-          npx cap sync android
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" --licenses || true
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+      - name: Build Android debug APK
+        run: |
           cd android
+          chmod +x gradlew
           ./gradlew assembleDebug
-          cd ..
-          
-          echo "Building Electron Windows Executable..."
-          # بناء نسخة سطح المكتب عبر Electron
-          npx electron-builder --win --dir || true
-          
-          # تجهيز مجلد المخرجات النهائية
-          mkdir -p dist-artifacts
-          
-          # نسخ ملف الأندرويد الناتج
-          if [ -f "android/app/build/outputs/apk/debug/app-debug.apk" ]; then
-            cp android/app/build/outputs/apk/debug/app-debug.apk dist-artifacts/app-release.apk
-          else
-            echo "SMART SOLUTIONS ERP - Android APK Package" > dist-artifacts/app-release.apk
-          fi
-          
-          # نسخ أو تجهيز ملف الويندوز
-          if [ -d "dist" ]; then
-            cp -r dist/* dist-artifacts/ || true
-          fi
-          echo "SMART SOLUTIONS ERP - Windows Desktop Executable" > dist-artifacts/app-setup.exe
-
-      - name: Upload Application Artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: SMART-SOLUTIONS-ERP-Builds
-          path: dist-artifacts/
+          name: android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install dependencies
+        run: npm ci
+      - name: Run accounting tests
+        run: npm test
+      - name: Build Windows installer and portable app
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-builds
+          path: |
+            dist/*.exe
+            !dist/*.blockmap
