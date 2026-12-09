@@ -5,6 +5,7 @@
   "main": "electron/main.js",
   "author": "Smart Solutions",
   "scripts": {
+    "test": "node --test",
     "electron": "electron .",
     "dist:win": "electron-builder --win"
   },
