@@ -24,6 +24,9 @@ android {
     signingConfigs {
         release {
             if (signingStorePath) {
+                if (!signingStorePassword || !signingKeyAlias || !signingKeyPassword) {
+                    throw new GradleException("Android release signing requires a keystore password, private-key alias, and private-key password.")
+                }
                 storeFile file(signingStorePath)
                 storeType 'PKCS12'
                 storePassword signingStorePassword
