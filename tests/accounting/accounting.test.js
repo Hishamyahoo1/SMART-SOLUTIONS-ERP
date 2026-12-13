@@ -76,6 +76,18 @@ test('generates the next account number in the selected parent or main-account s
   assert.equal(accounting.nextAccountCode(accounts, 'exp'), '5030');
 });
 
+test('generates account numbers without a fixed digit limit', () => {
+  const accounts = [
+    { code: '12345678901234567890', type: 'asset' },
+    { code: '123456789012345678900001', type: 'asset', parent: '12345678901234567890' }
+  ];
+  assert.equal(accounting.nextAccountCode(accounts, 'asset'), '12345678901234567900');
+  assert.equal(
+    accounting.nextAccountCode(accounts, 'asset', '12345678901234567890'),
+    '123456789012345678900002'
+  );
+});
+
 test('reassigns account references when an account number changes', () => {
   const data = {
     coa: [{ code: '6010' }, { code: '60100001', parent: '6010' }],
@@ -95,4 +107,68 @@ test('reassigns account references when an account number changes', () => {
     jv: [{ lines: [{ acc: '70100001' }, { acc: '1010' }] }],
     trash: [{ k: 'sell', rec: { fd: '7010', exps: [{ acc: '70100001' }] } }]
   });
+});
+
+test('reparents accounts across hierarchy levels and preserves descendant references', () => {
+  const data = {
+    coa: [
+      { code: '1010', type: 'asset' },
+      { code: '10100001', type: 'asset', parent: '1010' },
+      { code: '101000010001', type: 'asset', parent: '10100001' },
+      { code: '1020', type: 'asset' },
+      { code: '10200001', type: 'asset', parent: '1020' }
+    ],
+    parties: [{ acc: '101000010001' }],
+    cash: [{ acc: '10100001', fd: '101000010001' }],
+    buy: [],
+    sell: [],
+    ret: [],
+    pret: [],
+    jv: [{ lines: [{ acc: '101000010001' }] }],
+    trash: []
+  };
+
+  const mapping = accounting.reparentAccount(data, '10100001', '10200001');
+  assert.deepEqual(mapping, {
+    '10100001': '102000010001',
+    '101000010001': '1020000100010001'
+  });
+  assert.deepEqual(data.coa, [
+    { code: '1010', type: 'asset' },
+    { code: '102000010001', type: 'asset', parent: '10200001' },
+    { code: '1020000100010001', type: 'asset', parent: '102000010001' },
+    { code: '1020', type: 'asset' },
+    { code: '10200001', type: 'asset', parent: '1020' }
+  ]);
+  assert.deepEqual(data.parties, [{ acc: '1020000100010001' }]);
+  assert.deepEqual(data.cash, [{ acc: '102000010001', fd: '1020000100010001' }]);
+  assert.deepEqual(data.jv, [{ lines: [{ acc: '1020000100010001' }] }]);
+});
+
+test('rejects reparenting that would create a hierarchy cycle', () => {
+  const data = {
+    coa: [
+      { code: '4010', type: 'rev' },
+      { code: '40100001', type: 'rev', parent: '4010' },
+      { code: '401000010001', type: 'rev', parent: '40100001' }
+    ]
+  };
+  assert.equal(accounting.reparentAccount(data, '40100001', '401000010001'), null);
+});
+
+test('allows moving a main account beneath another main account', () => {
+  const data = {
+    coa: [
+      { code: '1010', type: 'asset' },
+      { code: '10100001', type: 'asset', parent: '1010' },
+      { code: '1020', type: 'asset' }
+    ]
+  };
+  const mapping = accounting.reparentAccount(data, '1010', '1020');
+  assert.deepEqual(mapping, { '1010': '10200001', '10100001': '102000010001' });
+  assert.deepEqual(data.coa, [
+    { code: '10200001', type: 'asset', parent: '1020' },
+    { code: '102000010001', type: 'asset', parent: '10200001' },
+    { code: '1020', type: 'asset' }
+  ]);
 });
